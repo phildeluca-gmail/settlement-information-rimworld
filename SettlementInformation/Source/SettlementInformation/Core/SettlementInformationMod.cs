@@ -18,6 +18,7 @@ namespace SettlementInformation.Core
             {
                 RimWar.RimWarReader.Resolve();
                 Vehicles.VehicleFrameworkReader.Resolve();
+                Vehicles.VehicleLogPatches.Apply();
                 // the one startup line; nothing else in the mod logs routinely
                 Log.Message("[SettlementInformation] Loaded. " + RimWar.RimWarReader.Status + " " + Vehicles.VehicleFrameworkReader.Status);
             });
