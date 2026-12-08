@@ -14,7 +14,7 @@ namespace SettlementInformation.Vehicles
     // Vehicle state log, si-architecture section 11, ordered built 2026-12-05 (Q138).
     // Line writer, location helper and the running tallies for damage, repair,
     // cargo and boarding. Only the player's vehicles are logged. Every line goes
-    // to Player.log and to SettlementInformation.log. Vehicle Framework is read
+    // to SettlementInformation.log only. Vehicle Framework is read
     // by reflection only; no VF type is named at compile time.
     public static class VehicleLog
     {
@@ -111,7 +111,7 @@ namespace SettlementInformation.Vehicles
 
         public static void Write(string text)
         {
-            Log.Message(Tag + text);
+            // Routine lines go to SettlementInformation.log only (order 161.1b, 2026-12-06).
             FileMessage(text);
         }
 
@@ -352,7 +352,7 @@ namespace SettlementInformation.Vehicles
 
         // ---- SettlementInformation.log, same pattern as BotBuddies.log ----
         // Previous session kept as SettlementInformation-prev.log, flushed per line, never throws;
-        // if the file cannot open the line is dropped (Player.log still has it).
+        // if the file cannot open the line is dropped.
         private static readonly object fileLock = new object();
         private static StreamWriter writer;
         private static bool tried;
