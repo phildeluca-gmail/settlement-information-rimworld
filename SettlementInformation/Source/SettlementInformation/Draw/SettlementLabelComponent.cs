@@ -42,6 +42,11 @@ namespace SettlementInformation.Draw
             {
                 return;
             }
+            // Show settlement labels off: no refresh, no draw (si-architecture 13.2)
+            if (!Core.SettlementInformationMod.Settings.ShowSettlementLabels)
+            {
+                return;
+            }
             if (Find.World == null || Find.WorldCamera == null)
             {
                 return;

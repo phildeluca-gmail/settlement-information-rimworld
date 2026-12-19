@@ -33,9 +33,16 @@ namespace SettlementInformation.Core
         {
             Listing_Standard list = new Listing_Standard();
             list.Begin(inRect);
+            bool labels = Settings.ShowSettlementLabels;
+            list.CheckboxLabeled("Show settlement labels", ref labels);
             bool value = Settings.ShowCaravanList;
             list.CheckboxLabeled("Show caravan list", ref value);
             list.End();
+            if (labels != Settings.ShowSettlementLabels)
+            {
+                Settings.ShowSettlementLabels = labels;
+                Log.Message("[SettlementInformation] Setting changed: Show settlement labels = " + labels);
+            }
             if (value != Settings.ShowCaravanList)
             {
                 Settings.ShowCaravanList = value;
