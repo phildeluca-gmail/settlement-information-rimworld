@@ -43,6 +43,21 @@ namespace SettlementInformation.Draw
         private readonly List<WorldObject> scratch = new List<WorldObject>();
         private readonly Dictionary<int, bool> wasMoving = new Dictionary<int, bool>();
         private readonly Dictionary<int, float> arrivedAt = new Dictionary<int, float>();
+        // Temperature text per world object id, refreshed at most every
+        // TempRefreshTicks game ticks (not every list refresh).
+        private const int TempRefreshTicks = 250;
+        private class TempEntry
+        {
+            public int Tick = -100000;
+            public int Tile = -1;
+            public string Text = "";
+            public bool Warned;
+        }
+        private readonly Dictionary<int, TempEntry> temps = new Dictionary<int, TempEntry>();
+        private readonly HashSet<int> liveIds = new HashSet<int>();
+        private readonly List<int> pruneScratch = new List<int>();
+        private readonly List<Pawn> memberScratch = new List<Pawn>();
+        private readonly List<Pawn> vehicleScratch = new List<Pawn>();
         private readonly StringBuilder sb = new StringBuilder();
         // MapInterface.resourceReadout (private) and ResourceReadout.lastDrawnHeight
         // (private), verified by reflection 2026-11-15
@@ -192,6 +207,30 @@ namespace SettlementInformation.Draw
                 string text = Build(o);
                 rows.Add(new Row { Obj = o, Text = text.Truncate(Width - Pad * 2f - 4f) });
             }
+            PruneTemps();
+        }
+
+        // Drops cached temperature text for caravans no longer listed
+        // (destroyed, merged, entered a map).
+        private void PruneTemps()
+        {
+            liveIds.Clear();
+            for (int i = 0; i < scratch.Count; i++)
+            {
+                liveIds.Add(scratch[i].ID);
+            }
+            pruneScratch.Clear();
+            foreach (int id in temps.Keys)
+            {
+                if (!liveIds.Contains(id))
+                {
+                    pruneScratch.Add(id);
+                }
+            }
+            for (int i = 0; i < pruneScratch.Count; i++)
+            {
+                temps.Remove(pruneScratch[i]);
+            }
         }
 
         private string Build(WorldObject o)
@@ -249,7 +288,13 @@ namespace SettlementInformation.Draw
                 moving = dest >= 0;
                 extra = moving ? "flying" : "in flight";
             }
-            sb.Append(") - ");
+            sb.Append(")");
+            string temp = TemperatureText(o, c);
+            if (temp.Length > 0)
+            {
+                sb.Append(' ').Append(temp);
+            }
+            sb.Append(" - ");
 
             int id = o.ID;
             bool before;
@@ -282,6 +327,84 @@ namespace SettlementInformation.Draw
                 }
             }
             return sb.ToString();
+        }
+
+        // The number vanilla uses for a caravan pawn's ambient temperature:
+        // Thing.AmbientTemperature falls to GenTemperature.GetTemperatureAtTile(Tile),
+        // which is the map's OutdoorTemp when that tile has a loaded map and
+        // the seasonal value at the tile otherwise (verified 2026-12-18).
+        // A "!" marks a pawn whose comfortable minimum
+        // (GenTemperature.ComfortableTemperatureRange) is above it. Vanilla
+        // HediffGiver_Hypothermia only stops recovery there; hypothermia grows
+        // below SafeTemperatureRange().min, which is comfortable minimum - 10.
+        // Refreshed every TempRefreshTicks, or at once when the tile changes.
+        private string TemperatureText(WorldObject o, Caravan c)
+        {
+            int now = Find.TickManager.TicksGame;
+            TempEntry e;
+            if (!temps.TryGetValue(o.ID, out e))
+            {
+                e = new TempEntry();
+                temps[o.ID] = e;
+            }
+            int tile = o.Tile;
+            if (now - e.Tick >= TempRefreshTicks || now < e.Tick || tile != e.Tile)
+            {
+                e.Tick = now;
+                e.Tile = tile;
+                try
+                {
+                    if (tile < 0)
+                    {
+                        e.Text = "";
+                    }
+                    else
+                    {
+                        float t = GenTemperature.GetTemperatureAtTile(tile);
+                        string s = t.ToStringTemperature("F0");
+                        if (ColdForAnyPawn(o, c, t))
+                        {
+                            s += "!";
+                        }
+                        e.Text = s;
+                    }
+                }
+                catch (System.Exception ex)
+                {
+                    e.Text = "";
+                    if (!e.Warned)
+                    {
+                        e.Warned = true;
+                        Log.Warning("[SettlementInformation] Caravan temperature failed for '" + o.LabelCap + "': " + ex.Message);
+                    }
+                }
+            }
+            return e.Text;
+        }
+
+        // Real pawns only: vehicles are skipped and pawns aboard a vehicle are
+        // included (VehicleFrameworkReader collects them). Mechanoids are
+        // skipped by IsFlesh; animals count, as vanilla gives them hypothermia.
+        private bool ColdForAnyPawn(WorldObject o, Caravan c, float temp)
+        {
+            if (c != null)
+            {
+                VehicleFrameworkReader.CollectMembers(c, memberScratch, vehicleScratch);
+            }
+            else
+            {
+                VehicleFrameworkReader.CollectAerialMembers(o, memberScratch, vehicleScratch);
+            }
+            List<Pawn> pawns = memberScratch;
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn p = pawns[i];
+                if (p != null && !p.Dead && p.RaceProps.IsFlesh && temp < p.ComfortableTemperatureRange().min)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         internal static string PlaceName(int tile)
