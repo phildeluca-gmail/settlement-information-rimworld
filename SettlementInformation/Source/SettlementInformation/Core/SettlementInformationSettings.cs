@@ -7,12 +7,15 @@ namespace SettlementInformation.Core
     {
         public bool ShowSettlementLabels = true;
         public bool ShowCaravanList = true;
+        // start value for new routes: false = carry on at each point, true = stop and wait (si-architecture 16)
+        public bool NewRoutesStopAtPoints = false;
 
         public override void ExposeData()
         {
             base.ExposeData();
             Scribe_Values.Look(ref ShowSettlementLabels, "showSettlementLabels", true);
             Scribe_Values.Look(ref ShowCaravanList, "showCaravanList", true);
+            Scribe_Values.Look(ref NewRoutesStopAtPoints, "newRoutesStopAtPoints", false);
         }
     }
 }

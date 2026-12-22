@@ -19,6 +19,7 @@ namespace SettlementInformation.Core
                 RimWar.RimWarReader.Resolve();
                 Vehicles.VehicleFrameworkReader.Resolve();
                 Vehicles.VehicleLogPatches.Apply();
+                Routes.RoutePatches.Apply();
                 // the one startup line; nothing else in the mod logs routinely
                 Log.Message("[SettlementInformation] Loaded. " + RimWar.RimWarReader.Status + " " + Vehicles.VehicleFrameworkReader.Status);
             });
@@ -37,7 +38,14 @@ namespace SettlementInformation.Core
             list.CheckboxLabeled("Show settlement labels", ref labels);
             bool value = Settings.ShowCaravanList;
             list.CheckboxLabeled("Show caravan list", ref value);
+            bool stop = Settings.NewRoutesStopAtPoints;
+            list.CheckboxLabeled("New routes stop at each point (off: carry on at once)", ref stop);
             list.End();
+            if (stop != Settings.NewRoutesStopAtPoints)
+            {
+                Settings.NewRoutesStopAtPoints = stop;
+                Log.Message("[SettlementInformation] Setting changed: New routes stop at each point = " + stop);
+            }
             if (labels != Settings.ShowSettlementLabels)
             {
                 Settings.ShowSettlementLabels = labels;
